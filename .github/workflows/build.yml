@@ -51,6 +51,9 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all --check
 
+      - name: Lint
+        run: cargo clippy --locked --release --workspace --all-targets -- -D warnings
+
       - name: Build
         run: cargo build --locked --release
 
