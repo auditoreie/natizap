@@ -1,7 +1,7 @@
 //! The updates page of the settings window.
 
 use gpui::prelude::*;
-use gpui::{Context, Entity, px, rgb};
+use gpui::{Context, Entity, div, px, rgb};
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Switch, Tr as _};
 
