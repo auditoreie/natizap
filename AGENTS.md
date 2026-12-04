@@ -201,7 +201,8 @@ conversation the stickers' `StickerPicker` to show from its composer, sends what
 `StickerPicked` through `MessageLog::send_sticker`, tells the conversation
 which stickers are favorites, and passes its `StickerFavoriteToggled` to
 the `StickerShelf`. The `Updater` stands alone: the binary only shows it in
-the title strip. The `Calendar` hears messages itself and reads plans agreed
+the title strip and gives it a settings page (`UpdateSettings`); it looks
+for releases only once the user turns that on (`updates.conf`). The `Calendar` hears messages itself and reads plans agreed
 in them by rules, on this computer; the binary hands it the messages sent
 from here (`Calendar::heard_sent`, from `MessageSent`) and what people
 are called. Its Calendar button on the rail shows the calendar's
@@ -313,10 +314,9 @@ the chat list which are (`ChatListView::set_let_through`). Its
 binary builds only each account's `Stores` (the link and the stores it
 fills, connected to one another as in the window) and the `McpServer`
 on the first, prints each
-pairing QR code (`QrMatrix::text`) on standard output, and runs an
-`Updater::unattended`, which installs each update and quits for the
-service running natizap (systemd, set up by
-`packaging/linux/install-headless.sh`) to start the new version.
+pairing QR code (`QrMatrix::text`) on standard output. It runs no
+`Updater`: nothing installs itself, a new version is put in by hand (the
+service is set up by `packaging/linux/install-headless.sh`).
 
 The binary builds the features once per run and keeps them in its `Shell`,
 not in the window: closing the window leaves natizap running in the tray
@@ -380,7 +380,7 @@ organizing rule of the codebase.
 | `natizap-themes`   | feature | Native and user-made themes, the one in use, and their editor. |
 | `natizap-tray`     | feature | The tray icon that reopens or quits natizap.             |
 | `natizap-launcher` | feature | The Linux desktop entry giving the dock the theme's icon. |
-| `natizap-update`   | feature | Finds, downloads and installs new releases from GitHub.   |
+| `natizap-update`   | feature | Finds new releases of the fork, when asked to; installs on click. |
 | `natizap-mcp`      | feature | MCP server: agents list chats and contacts, read, search and send messages. |
 | `natizap-calendar` | feature | Calendar: plans agreed in chats, detected locally by rules, and events. |
 | `natizap-channels` | feature | Channels followed: their posts, reactions, following by link, muting. |

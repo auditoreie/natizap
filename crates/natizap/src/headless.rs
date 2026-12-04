@@ -1,7 +1,7 @@
 //! `natizap headless`: natizap without a window, for a server. It stays
 //! linked to the phone, keeps the local stores filling, serves agents over
-//! MCP and installs updates itself, quitting for the service that runs it
-//! to start the new version. Until the phone links it, it prints the
+//! MCP. It never updates itself: a new version is installed by hand.
+//! Until the phone links it, it prints the
 //! pairing QR code on standard output. Every account added in the window
 //! stays connected; agents reach the first.
 
@@ -11,7 +11,6 @@ use std::path::PathBuf;
 use gpui::{App, AppContext as _, Entity};
 use natizap_accounts::accounts;
 use natizap_session::{Session, SessionState};
-use natizap_update::Updater;
 
 use crate::instance::Asked;
 use crate::stores::{Stores, agents_server, serve_agents};
@@ -35,10 +34,9 @@ pub(crate) fn run(data_dir: PathBuf, executable: PathBuf, asked: async_channel::
         if let Some(first) = stores.first() {
             serve_agents(&first.chats, &first.messages, &mcp, cx);
         }
-        let updater = cx.new(|cx| Updater::unattended(&executable, data_dir.join("updates"), cx));
         cx.spawn(async move |cx| {
             // Held for the whole run: dropping them would stop them.
-            let _kept = (stores, updater);
+            let _kept = stores;
             while let Ok(ask) = asked.recv().await {
                 match ask {
                     Asked::Show => {

@@ -12,6 +12,11 @@ pub const PT_BR: Catalog = &[
     ("Installing the update…", "Instalando a atualização…"),
     ("natizap {version} is out", "natizap {version} disponível"),
     ("Download", "Baixar"),
+    ("Look for updates", "Procurar atualizações"),
+    (
+        "Asks GitHub for new releases of this fork, which learns your address. Nothing is installed until you click.",
+        "Pergunta ao GitHub por novas versões deste fork, que fica sabendo seu endereço de rede. Nada é instalado até você clicar.",
+    ),
 ];
 
 #[cfg(test)]

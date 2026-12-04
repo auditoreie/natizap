@@ -1,16 +1,18 @@
-//! Updates: natizap looks for a newer release on GitHub, downloads it in
-//! the background, checked against the release's checksums, and installs
-//! it the way this copy was installed.
+//! Updates: natizap looks for a newer release of this fork on GitHub,
+//! downloads it in the background, checked against the release's
+//! checksums, and installs it the way this copy was installed, when the
+//! user clicks the button.
 //!
+//! Nothing is looked for until the user turns the check on in the
+//! settings ([`UpdateSettings`]): it tells GitHub the computer's address.
 //! [`Updater`] does the work and draws what the title bar shows of it:
 //! nothing while natizap is current, then a button to restart into the
-//! new version. Without a window, [`Updater::unattended`] installs the
-//! update itself and exits, for the service running natizap to start the
-//! new version.
+//! new version. An update is never installed without that click.
 
 mod i18n;
 mod install;
 mod release;
+mod settings;
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -25,6 +27,12 @@ use crate::install::{Install, Staged};
 use crate::release::Release;
 
 pub use i18n::PT_BR;
+pub use settings::UpdateSettings;
+
+/// The file, in the data folder, keeping whether natizap looks.
+const SETTINGS_FILE: &str = "updates.conf";
+/// The line of that file turning looking on.
+const CHECK_ON: &str = "check=on";
 
 /// How long after natizap starts it first looks: opening comes first.
 const FIRST_LOOK: Duration = Duration::from_secs(30);
@@ -75,57 +83,75 @@ enum Stage {
     Offered { version: Version, page: String },
 }
 
-/// Who applies an update once it is ready.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Applied {
-    /// The user, from the title bar's button.
-    ByUser,
-    /// natizap itself, then it exits for its service to start it again.
-    Unattended,
-}
-
-/// Keeps natizap current. Draws the title bar's update button.
+/// Keeps natizap current, once the user allows looking. Draws the title
+/// bar's update button.
 #[derive(Debug)]
 pub struct Updater {
     install: Install,
     stage: Stage,
-    applied: Applied,
-    _looking: Task<()>,
+    /// Where the choice to look for updates is kept.
+    settings: PathBuf,
+    /// Where downloaded packages are kept.
+    cache: PathBuf,
+    /// Dropped to stop looking.
+    looking: Option<Task<()>>,
 }
 
 impl Updater {
     /// Starts looking for updates for the copy running from `executable`,
-    /// keeping downloaded packages in `cache`.
-    pub fn new(executable: &std::path::Path, cache: PathBuf, cx: &mut Context<Self>) -> Self {
-        Self::start(executable, cache, Applied::ByUser, cx)
-    }
-
-    /// Like [`Updater::new`], but installs each update as soon as it is
-    /// downloaded and then quits natizap: whatever runs it, a system
-    /// service, starts the new version.
-    pub fn unattended(
+    /// if the user turned that on, keeping the choice in `updates.conf`
+    /// and downloaded packages in `updates`, both inside `data_dir`.
+    pub fn new(
         executable: &std::path::Path,
-        cache: PathBuf,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        Self::start(executable, cache, Applied::Unattended, cx)
-    }
-
-    fn start(
-        executable: &std::path::Path,
-        cache: PathBuf,
-        applied: Applied,
+        data_dir: &std::path::Path,
         cx: &mut Context<Self>,
     ) -> Self {
         let install = Install::detect(executable);
-        tracing::info!(?install, ?applied, "updates");
-        let looking = Self::look(install.clone(), cache, cx);
+        let settings = data_dir.join(SETTINGS_FILE);
+        let cache = data_dir.join("updates");
+        tracing::info!(?install, "updates");
+        let looking = std::fs::read_to_string(&settings)
+            .is_ok_and(|text| text.lines().any(|line| line.trim() == CHECK_ON))
+            .then(|| Self::look(install.clone(), cache.clone(), cx));
         Self {
             install,
             stage: Stage::Current,
-            applied,
-            _looking: looking,
+            settings,
+            cache,
+            looking,
         }
+    }
+
+    /// Whether natizap looks for updates.
+    #[must_use]
+    pub fn checks(&self) -> bool {
+        self.looking.is_some()
+    }
+
+    /// Starts or stops looking for updates, and keeps the choice.
+    pub fn set_checks(&mut self, on: bool, cx: &mut Context<Self>) {
+        if on == self.checks() {
+            return;
+        }
+        if on {
+            self.looking = Some(Self::look(self.install.clone(), self.cache.clone(), cx));
+        } else {
+            self.looking = None;
+            self.stage = Stage::Current;
+        }
+        let path = self.settings.clone();
+        let text = if on {
+            format!("{CHECK_ON}\n")
+        } else {
+            "check=off\n".to_owned()
+        };
+        cx.background_spawn(async move {
+            if let Err(error) = std::fs::write(&path, text) {
+                tracing::warn!(%error, "could not keep the update setting");
+            }
+        })
+        .detach();
+        cx.notify();
     }
 
     fn look(install: Install, cache: PathBuf, cx: &mut Context<Self>) -> Task<()> {
@@ -159,29 +185,12 @@ impl Updater {
     fn show(&mut self, stage: Stage, cx: &mut Context<Self>) {
         self.stage = stage;
         cx.notify();
-        if self.applied == Applied::Unattended {
-            match &self.stage {
-                Stage::Ready { .. } => self.apply(cx),
-                Stage::Offered { version, page } => {
-                    tracing::warn!(%version, %page, "update by hand: this copy cannot install it");
-                }
-                Stage::Current | Stage::Installing => {}
-            }
-        }
     }
 
     /// Starts `executable`, the new version, in place of this one.
     fn relaunch(&self, executable: PathBuf, cx: &mut Context<Self>) {
-        match self.applied {
-            Applied::ByUser => {
-                cx.set_restart_path(executable);
-                cx.restart();
-            }
-            Applied::Unattended => {
-                tracing::info!(executable = %executable.display(), "update installed; quitting for the service to start it");
-                cx.quit();
-            }
-        }
+        cx.set_restart_path(executable);
+        cx.restart();
     }
 
     /// Restarts into the update, installing it first if it is a package,

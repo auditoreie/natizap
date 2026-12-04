@@ -240,7 +240,7 @@ fn shared(data_dir: &Path, executable: &Path, cx: &mut App) -> Shared {
     let accounts = cx.new(|_| AccountBook::new(Vec::new(), AccountId::FIRST));
     Shared {
         hotkeys: keys::hotkeys(),
-        updater: cx.new(|cx| Updater::new(executable, data_dir.join("updates"), cx)),
+        updater: cx.new(|cx| Updater::new(executable, data_dir, cx)),
         themes,
         mcp: stores::agents_server(data_dir, executable, cx),
         backups: cx.new(|cx| Backups::new(data_dir, cx)),
