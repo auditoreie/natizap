@@ -140,6 +140,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn third_party_choices_stay_off_unless_written_on() {
+        for text in ["", "typing=faces\n", "map_tiles=off\nspelling=off\n"] {
+            let prefs = ChatPrefs::parse(text);
+            assert!(!prefs.map_tiles, "{text:?}");
+            assert!(!prefs.spell_check, "{text:?}");
+        }
+        assert!(ChatPrefs::parse("map_tiles=on\n").map_tiles);
+    }
+
+    #[test]
     fn reads_back_what_it_writes_and_defaults_the_rest() {
         let prefs = ChatPrefs {
             typing: TypingLook::FacesOnly,

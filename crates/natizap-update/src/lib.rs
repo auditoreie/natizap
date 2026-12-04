@@ -34,6 +34,13 @@ const SETTINGS_FILE: &str = "updates.conf";
 /// The line of that file turning looking on.
 const CHECK_ON: &str = "check=on";
 
+/// Whether the user turned looking on; off when the file is missing or
+/// says anything else.
+fn checks_enabled(settings: &std::path::Path) -> bool {
+    std::fs::read_to_string(settings)
+        .is_ok_and(|text| text.lines().any(|line| line.trim() == CHECK_ON))
+}
+
 /// How long after natizap starts it first looks: opening comes first.
 const FIRST_LOOK: Duration = Duration::from_secs(30);
 /// How often it looks again while it stays open.
@@ -110,9 +117,8 @@ impl Updater {
         let settings = data_dir.join(SETTINGS_FILE);
         let cache = data_dir.join("updates");
         tracing::info!(?install, "updates");
-        let looking = std::fs::read_to_string(&settings)
-            .is_ok_and(|text| text.lines().any(|line| line.trim() == CHECK_ON))
-            .then(|| Self::look(install.clone(), cache.clone(), cx));
+        let looking =
+            checks_enabled(&settings).then(|| Self::look(install.clone(), cache.clone(), cx));
         Self {
             install,
             stage: Stage::Current,
@@ -315,5 +321,32 @@ impl Render for Updater {
                     .on_click(cx.listener(|this, _, _, cx| this.apply(cx)))
             }))
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kept(name: &str, text: &str) -> PathBuf {
+        let path = std::env::temp_dir().join(format!(
+            "natizap-update-{}-{name}",
+            std::process::id()
+        ));
+        if let Err(error) = std::fs::write(&path, text) {
+            panic!("the temp folder is not writable: {error}");
+        }
+        path
+    }
+
+    #[test]
+    fn looking_is_off_without_a_file_or_with_check_off() {
+        let missing = std::env::temp_dir().join("natizap-update-no-such-file.conf");
+        assert!(!checks_enabled(&missing));
+        let off = kept("off", "check=off\n");
+        assert!(!checks_enabled(&off));
+        let on = kept("on", "check=on\n");
+        assert!(checks_enabled(&on));
+        let _ = (std::fs::remove_file(off), std::fs::remove_file(on));
     }
 }
