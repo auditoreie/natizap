@@ -9,7 +9,6 @@ use natizap_calls::CallSettings;
 use natizap_contacts::{OwnProfile, OwnProfileClosed};
 use natizap_lock::LockSettings;
 use natizap_mcp::AgentSettings;
-use natizap_update::UpdateSettings;
 use natizap_messages::ChatSettings;
 use natizap_notifications::FocusSettings;
 use natizap_notifications::NotificationSettings;
@@ -19,6 +18,7 @@ use natizap_ui::{
     Button, ButtonVariant, Icon, RAIL_AVATAR, Rail, SettingsClosed, SettingsPage, SettingsWindow,
     avatar, rail_avatar,
 };
+use natizap_update::UpdateSettings;
 
 use super::brand::mark;
 use super::{Place, Root};

@@ -23,12 +23,7 @@ pub(super) const HEIGHT: u16 = 140;
 /// `place` as a card; `id` must be unique among the bubbles on screen and
 /// `maps` is the folder maps are kept in, `None` to draw no map of its
 /// own: the sender's small one shows instead.
-pub(crate) fn map_card(
-    id: &str,
-    place: &Place,
-    maps: Option<&Arc<Path>>,
-    theme: Theme,
-) -> MapCard {
+pub(crate) fn map_card(id: &str, place: &Place, maps: Option<&Arc<Path>>, theme: Theme) -> MapCard {
     MapCard {
         id: id.into(),
         place: place.clone(),

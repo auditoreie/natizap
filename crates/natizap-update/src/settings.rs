@@ -46,13 +46,15 @@ impl Render for UpdateSettings {
                             .text_size(px(12.5))
                             .text_color(rgb(theme.muted))
                             .child(cx.tr(
-                                "Asks GitHub for new releases of this fork, which learns your address. \
+                            "Asks GitHub for new releases of this fork, which learns your address. \
                                  Nothing is installed until you click.",
-                            )),
+                        )),
                     ),
             )
-            .child(Switch::new("look-for-updates", on).on_toggle(move |on, _, cx| {
-                updater.update(cx, |updater, cx| updater.set_checks(on, cx));
-            }))
+            .child(
+                Switch::new("look-for-updates", on).on_toggle(move |on, _, cx| {
+                    updater.update(cx, |updater, cx| updater.set_checks(on, cx));
+                }),
+            )
     }
 }
