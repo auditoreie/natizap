@@ -8,7 +8,7 @@
 use std::io::Write as _;
 use std::path::PathBuf;
 
-use gpui::{App, AppContext as _, Entity};
+use gpui::{App, Entity};
 use natizap_accounts::accounts;
 use natizap_session::{Session, SessionState};
 
