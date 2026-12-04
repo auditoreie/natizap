@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Murilinho145SG/natizap/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Murilinho145SG/natizap?color=ff7a1a&label=release"></a>
+  <a href="https://github.com/auditoreie/natizap/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/auditoreie/natizap/build.yml?branch=main&color=ff7a1a&label=build"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0-or-later" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-ff7a1a"></a>
   <img alt="Platforms: Linux, Windows and macOS" src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-1a1d22">
   <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-1a1d22">
@@ -128,7 +128,8 @@ magnitude, not a race. natizap's come from the benchmarks below.
 - **GIFs** playing in the chat, and a GIF tab beside the emoji listing every
   GIF sent and received, favorites first, found by caption or sender.
   Nothing is looked up online.
-- **Places** shown on an OpenStreetMap map, kept on disk once seen.
+- **Places** shown on an OpenStreetMap map, kept on disk once seen. Off in
+  the Auditore fork until you turn it on in Settings → Chats.
 - **Stickers**: favorites synced with the phone, sent from the emoji tray.
 - **Sending**: text, voice notes, video notes, contacts, polls, and up to 30
   files, photos and documents dropped, pasted or picked, previewed first with
@@ -262,6 +263,45 @@ Group calls are on the roadmap: natizap targets full parity with the phone
 apps. Sharing your own location is left out on purpose: a computer has no
 reliable way to tell where it is.
 
+## Fork da Auditore
+
+This repository is a fork of
+[Murilinho145SG/natizap](https://github.com/Murilinho145SG/natizap), kept
+by Auditore to observe how the client behaves with a number of its own. It
+is built only on GitHub Actions, never on a developer's computer. What
+changes from upstream:
+
+- **Builds** (`.github/workflows/build.yml`): every pull request and push
+  to `main` builds and tests natizap on a macOS ARM runner and publishes an
+  ad hoc signed `.dmg` as a workflow artifact, never as a release. The
+  workflow has read-only permissions, no secrets, and every action pinned
+  to a full commit SHA. The upstream release workflow is gone.
+- **Updates** look at `auditoreie/natizap`, not upstream, only when you
+  turn them on in Settings → Updates, and nothing installs by itself, not
+  even `natizap headless`.
+- **Third parties are off by default**: OpenStreetMap map tiles (Settings →
+  Chats → Maps) and the spelling dictionaries downloaded from GitHub
+  (Settings → Chats → Check spelling, whose switch says so). Models for translation, dictation
+  and photo search were already downloaded only after you agree.
+
+**Getting the app.** Open the repository's *Actions* tab, choose the
+latest green run of *build*, and download the `natizap-macos-aarch64`
+artifact (GitHub asks you to be signed in). The run's summary shows the
+`.dmg`'s SHA-256. Unzip the artifact and compare:
+
+```sh
+shasum -a 256 natizap-*-aarch64-macos.dmg
+```
+
+The two hashes must match. This only proves the file is the one the run
+built, not who wrote the code.
+
+**Opening it.** The app is signed ad hoc, without an Apple Developer ID
+or notarization, so macOS refuses it the first time. Drag natizap onto
+Applications, try to open it once, then go to System Settings → Privacy &
+Security and choose **Open Anyway**. Apple describes the steps at
+<https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac>.
+
 ## Caveat
 
 natizap is an unofficial client built on a reverse-engineered protocol. It is
@@ -271,56 +311,30 @@ risk.
 
 ## Installing
 
-Every [release](https://github.com/Murilinho145SG/natizap/releases) has
-builds for x86-64 (Intel and AMD) and ARM64 (Apple Silicon on a Mac):
+The Auditore fork publishes no releases and no packages for Linux or
+Windows. Its only build is the macOS ARM `.dmg` that GitHub Actions
+produces as a workflow artifact: see *Fork da Auditore* above for how to
+download it, check its SHA-256 and open it. Never install natizap from the
+upstream project's releases or install scripts through this fork.
 
-| System                      | x86-64                                   | ARM64                                     |
-| --------------------------- | ---------------------------------------- | ----------------------------------------- |
-| Debian, Ubuntu, Mint        | `natizap_<version>-1_amd64.deb`          | `natizap_<version>-1_arm64.deb`           |
-| Fedora, openSUSE, RHEL      | `natizap-<version>-1.x86_64.rpm`         | `natizap-<version>-1.aarch64.rpm`         |
-| Arch, Manjaro               | `natizap-<version>-1-x86_64.pkg.tar.zst` | `natizap-<version>-1-aarch64.pkg.tar.zst` |
-| Any Linux                   | `natizap-<version>-x86_64.AppImage`      | `natizap-<version>-aarch64.AppImage`      |
-| Any Linux, unpacked by hand | `natizap-<version>-x86_64-linux.tar.gz`  | `natizap-<version>-aarch64-linux.tar.gz`  |
-| Windows 10 and 11           | `natizap-<version>-x86_64-setup.exe`     | `natizap-<version>-arm64-setup.exe`       |
-| Windows, without installing | `natizap-<version>-x86_64-windows.zip`   | `natizap-<version>-arm64-windows.zip`     |
-| macOS 11 and later          | `natizap-<version>-x86_64-macos.dmg`     | `natizap-<version>-aarch64-macos.dmg`     |
-
-On a Mac, open the `.dmg` and drag natizap onto Applications. natizap is
-not signed with an Apple Developer ID yet, so the first time you open it
-macOS refuses: go to System Settings → Privacy & Security and choose
-**Open Anyway**. It opens normally from then on.
-
-natizap keeps itself up to date: when a new release is out it downloads it
-in the background, checks it against the release's `SHA256SUMS`, and offers
-to restart into it from the title bar. Packages are installed through your
-package manager (it asks for your password); the AppImage and the Windows
-installer update in place, and so does the Linux archive. The zip and the
-Mac app only tell you a release is out.
+When you turn on Settings → Updates (off by default), natizap checks this
+repository's releases in the background and, if one is out, downloads its
+package and checks it against the release's `SHA256SUMS`. It installs
+only when you click the button in the title bar. The fork publishes no
+releases today, so there is nothing to find.
 
 ### On a server, without a window
 
 `natizap headless` runs natizap with no window and no desktop: it stays
 linked to your phone, keeps your chats and messages synced locally, and
-serves AI agents over MCP. It installs updates itself, then quits for its
-service to start the new version. On Ubuntu or Debian, as the user it
-should run as:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/Murilinho145SG/natizap/main/packaging/linux/install-headless.sh | sh
-```
-
-The script unpacks the newest Linux archive into `~/.local/lib/natizap`
-and starts it as a systemd user service that runs from boot. Link it by
-scanning the QR code it prints in its log:
-
-```sh
-journalctl --user -u natizap -f -o cat
-```
+serves AI agents over MCP. It never updates itself. The fork ships no
+installer for it: build it from source (see *Building*), run
+`natizap headless`, and scan the QR code it prints on standard output.
 
 Agents stay out until you let them in, which on a server means writing
 `agents=on` to `~/.local/share/natizap/mcp.conf` and restarting the
 service (`systemctl --user restart natizap`). An agent on another machine
-reaches it through ssh: `ssh you@server ~/.local/lib/natizap/natizap mcp`.
+reaches it through ssh: `ssh you@server natizap mcp`.
 
 ## Building
 

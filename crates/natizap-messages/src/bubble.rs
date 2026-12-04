@@ -58,8 +58,9 @@ pub(crate) struct Attachments {
     pub(crate) reminded: Arc<HashSet<String>>,
     /// The messages translated, by id.
     pub(crate) translations: Arc<HashMap<String, Translation>>,
-    /// The folder the maps of shared places are kept in.
-    pub(crate) maps: Arc<Path>,
+    /// The folder the maps of shared places are kept in; `None` while the
+    /// user has not let natizap fetch map tiles.
+    pub(crate) maps: Option<Arc<Path>>,
 }
 
 impl Attachments {

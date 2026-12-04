@@ -140,6 +140,18 @@ impl MessageLog {
         self.keep_prefs(cx);
     }
 
+    /// Whether maps of shared places are fetched from OpenStreetMap.
+    pub(crate) fn map_tiles(&self) -> bool {
+        self.prefs.map_tiles
+    }
+
+    /// Fetches maps of shared places from OpenStreetMap from now on, or
+    /// not, and keeps it.
+    pub(crate) fn set_map_tiles(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.prefs.map_tiles = on;
+        self.keep_prefs(cx);
+    }
+
     pub(super) fn keep_prefs(&mut self, cx: &mut Context<Self>) {
         let (path, text) = (self.settings_path.clone(), self.prefs.format());
         cx.background_spawn(async move {

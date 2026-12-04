@@ -68,6 +68,10 @@ impl SpeechLanguage {
 
 /// Every chat setting, read and written together.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each switch is a setting of its own, read and written by name"
+)]
 pub(super) struct ChatPrefs {
     pub(super) typing: TypingLook,
     pub(super) backdrop: Backdrop,
@@ -75,10 +79,15 @@ pub(super) struct ChatPrefs {
     pub(super) undo_send: bool,
     /// The language voice notes are transcribed in.
     pub(super) speech: SpeechLanguage,
-    /// Misspelled words are underlined in the composer.
+    /// Misspelled words are underlined in the composer. Off unless chosen:
+    /// turning it on may download dictionaries from GitHub.
     pub(super) spell_check: bool,
     /// Photos are read, so a search finds them by their words.
     pub(super) photo_text: bool,
+    /// Map tiles are fetched from OpenStreetMap to draw shared places. Off
+    /// unless chosen: each tile tells that third party the user's address
+    /// and roughly where the place is.
+    pub(super) map_tiles: bool,
 }
 
 impl ChatPrefs {
@@ -109,22 +118,23 @@ impl ChatPrefs {
                         .find(|language| language.key() == value)
                 })
                 .unwrap_or_default(),
-            // On unless turned off, files written before it existed too.
-            spell_check: value("spelling").is_none_or(|value| value != "off"),
+            spell_check: value("spelling").is_some_and(|value| value == "on"),
             photo_text: value("photo_text").is_some_and(|value| value == "on"),
+            map_tiles: value("map_tiles").is_some_and(|value| value == "on"),
         }
     }
 
     /// The file's text.
     pub(super) fn format(self) -> String {
         format!(
-            "typing={}\nbackdrop={}\nundo={}\nspeech={}\nspelling={}\nphoto_text={}\n",
+            "typing={}\nbackdrop={}\nundo={}\nspeech={}\nspelling={}\nphoto_text={}\nmap_tiles={}\n",
             self.typing.key(),
             self.backdrop.key(),
             if self.undo_send { "on" } else { "off" },
             self.speech.key(),
             if self.spell_check { "on" } else { "off" },
             if self.photo_text { "on" } else { "off" },
+            if self.map_tiles { "on" } else { "off" },
         )
     }
 }
@@ -134,14 +144,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn third_party_choices_stay_off_unless_written_on() {
+        for text in ["", "typing=faces\n", "map_tiles=off\nspelling=off\n"] {
+            let prefs = ChatPrefs::parse(text);
+            assert!(!prefs.map_tiles, "{text:?}");
+            assert!(!prefs.spell_check, "{text:?}");
+        }
+        assert!(ChatPrefs::parse("map_tiles=on\n").map_tiles);
+    }
+
+    #[test]
     fn reads_back_what_it_writes_and_defaults_the_rest() {
         let prefs = ChatPrefs {
             typing: TypingLook::FacesOnly,
             backdrop: Backdrop::Dots,
             undo_send: true,
             speech: SpeechLanguage::Portuguese,
-            spell_check: false,
+            spell_check: true,
             photo_text: true,
+            map_tiles: true,
         };
         assert_eq!(ChatPrefs::parse(&prefs.format()), prefs);
         // Files written before the backdrop existed.
@@ -152,8 +173,9 @@ mod tests {
                 backdrop: Backdrop::Plain,
                 undo_send: false,
                 speech: SpeechLanguage::Auto,
-                spell_check: true,
+                spell_check: false,
                 photo_text: false,
+                map_tiles: false,
             }
         );
     }
