@@ -349,8 +349,8 @@ pub const PT_BR: Catalog = &[
     ("Undo send", "Desfazer envio"),
     ("Check spelling", "Verificar ortografia"),
     (
-        "Underline misspelled words, in Portuguese and English",
-        "Sublinhar palavras com erro, em português e inglês",
+        "Underline misspelled words, in Portuguese and English. Turning it on may download dictionaries from GitHub",
+        "Sublinhar palavras com erro, em português e inglês. Ligar pode baixar dicionários do GitHub",
     ),
     ("Finding corrections…", "Procurando correções…"),
     ("No corrections", "Nenhuma correção"),

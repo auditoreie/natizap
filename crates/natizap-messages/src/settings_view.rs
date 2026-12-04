@@ -216,7 +216,9 @@ impl Render for ChatSettings {
             ))
             .child(setting(
                 cx.tr("Check spelling"),
-                cx.tr("Underline misspelled words, in Portuguese and English"),
+                cx.tr(
+                    "Underline misspelled words, in Portuguese and English. Turning it on may download dictionaries from GitHub",
+                ),
                 Switch::new("spell-check", spelling).on_toggle(move |on, _, cx| {
                     checking.update(cx, |log, cx| log.set_spell_check(on, cx));
                 }),
