@@ -68,6 +68,10 @@ impl SpeechLanguage {
 
 /// Every chat setting, read and written together.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each switch is a setting of its own, read and written by name"
+)]
 pub(super) struct ChatPrefs {
     pub(super) typing: TypingLook,
     pub(super) backdrop: Backdrop,
