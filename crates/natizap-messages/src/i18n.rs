@@ -356,6 +356,12 @@ pub const PT_BR: Catalog = &[
     ("No corrections", "Nenhuma correção"),
     ("Add to dictionary", "Adicionar ao dicionário"),
     ("Find photos by their text", "Encontrar fotos pelo texto"),
+    ("Maps", "Mapas"),
+    ("Draw shared places on a map", "Desenhar locais compartilhados em um mapa"),
+    (
+        "Fetches map tiles from OpenStreetMap, which learns your address and roughly where each place is",
+        "Baixa os mapas do OpenStreetMap, que fica sabendo seu endereço de rede e mais ou menos onde fica cada local",
+    ),
     ("Found in the photo's text", "Encontrado no texto da foto"),
     (
         "Read the words in photos on this computer, after a {size} MB download",
