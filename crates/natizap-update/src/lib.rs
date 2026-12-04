@@ -329,10 +329,8 @@ mod tests {
     use super::*;
 
     fn kept(name: &str, text: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!(
-            "natizap-update-{}-{name}",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("natizap-update-{}-{name}", std::process::id()));
         if let Err(error) = std::fs::write(&path, text) {
             panic!("the temp folder is not writable: {error}");
         }
