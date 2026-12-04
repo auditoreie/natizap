@@ -194,7 +194,7 @@ impl Updater {
     }
 
     /// Starts `executable`, the new version, in place of this one.
-    fn relaunch(&self, executable: PathBuf, cx: &mut Context<Self>) {
+    fn relaunch(executable: PathBuf, cx: &mut Context<Self>) {
         cx.set_restart_path(executable);
         cx.restart();
     }
@@ -206,7 +206,7 @@ impl Updater {
             Stage::Ready {
                 staged: Staged::Replaced(file),
                 ..
-            } => self.relaunch(file, cx),
+            } => Self::relaunch(file, cx),
             Stage::Ready {
                 staged: Staged::Installer(file),
                 version,
@@ -227,7 +227,7 @@ impl Updater {
                         .background_spawn(async move { install.install_package(&file) })
                         .await;
                     let _ = this.update(cx, |this, cx| match installed {
-                        Ok(executable) => this.relaunch(executable, cx),
+                        Ok(executable) => Self::relaunch(executable, cx),
                         Err(error) => this.failed(&error, version, page, cx),
                     });
                 })
