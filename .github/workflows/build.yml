@@ -1,0 +1,117 @@
+# Builds and tests natizap on a GitHub-hosted macOS ARM runner, so nothing
+# of it is compiled on a developer's computer, and packages an ad hoc signed
+# .dmg as a workflow artifact. It never publishes a release.
+#
+# Fork da Auditore: read-only token, no secrets, every action pinned to a
+# full commit SHA (the version is in the comment beside it).
+
+name: build
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Nothing in this workflow writes to the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # The oldest macOS natizap runs on, as packaging/macos/Info.plist says.
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-11-15
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # FFmpeg is built once per cache; a new key rebuilds it, as after
+          # its compiler flags change in .cargo/config.toml.
+          key: ffmpeg-portable
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Build
+        run: cargo build --locked --release
+
+      # The release profile reuses what the build made: a debug build would
+      # compile FFmpeg a second time.
+      - name: Test
+        run: cargo test --locked --release --workspace
+
+      - name: Package
+        env:
+          ARCH: aarch64
+        run: |
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          # natizap.app, beside a link to Applications to drag it onto.
+          stage="$RUNNER_TEMP/dmg"
+          app="$stage/natizap.app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          install -m755 target/release/natizap "$app/Contents/MacOS/natizap"
+          sed "s/VERSION/$VERSION/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
+          plutil -lint "$app/Contents/Info.plist"
+          # The brand icon is 512 pixels: every size up to it, none blown up.
+          iconset="$RUNNER_TEMP/natizap.iconset"
+          mkdir -p "$iconset"
+          for side in 16 32 128 256 512; do
+            sips -z "$side" "$side" brand/natizap-icon.png --out "$iconset/icon_${side}x${side}.png" > /dev/null
+          done
+          for side in 16 32 128 256; do
+            double=$((side * 2))
+            sips -z "$double" "$double" brand/natizap-icon.png --out "$iconset/icon_${side}x${side}@2x.png" > /dev/null
+          done
+          iconutil -c icns "$iconset" -o "$app/Contents/Resources/natizap.icns"
+          # Ad hoc, without a Developer ID: Apple Silicon runs nothing
+          # unsigned, and Gatekeeper asks the user once to open it anyway.
+          codesign --force --deep --sign - "$app"
+          codesign --verify --strict "$app"
+          ln -s /Applications "$stage/Applications"
+          mkdir -p dist
+          dmg="dist/natizap-$VERSION-$ARCH-macos.dmg"
+          # hdiutil sizes the image from the folder and can guess short: it
+          # gets the folder's size and room to spare instead.
+          megabytes=$(( $(du -sm "$stage" | cut -f1) * 2 + 20 ))
+          hdiutil create -volname natizap -srcfolder "$stage" -size "${megabytes}m" -ov -format UDZO "$dmg"
+          # A package that lost the binary is a few kilobytes.
+          if [ "$(stat -f %z "$dmg")" -lt 1000000 ]; then
+            echo "$dmg is too small to hold natizap" >&2
+            exit 1
+          fi
+          sum="$(shasum -a 256 "$dmg" | cut -d' ' -f1)"
+          {
+            echo "### natizap $VERSION for macOS ARM (ad hoc signed)"
+            echo
+            echo "| File | SHA-256 |"
+            echo "| --- | --- |"
+            echo "| \`$(basename "$dmg")\` | \`$sum\` |"
+            echo
+            echo "Commit \`$GITHUB_SHA\`. Compare with \`shasum -a 256\` after downloading the artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: natizap-macos-aarch64
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 30
