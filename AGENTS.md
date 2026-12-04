@@ -316,7 +316,7 @@ fills, connected to one another as in the window) and the `McpServer`
 on the first, prints each
 pairing QR code (`QrMatrix::text`) on standard output. It runs no
 `Updater`: nothing installs itself, a new version is put in by hand (the
-service is set up by `packaging/linux/install-headless.sh`).
+the fork ships no installer for it).
 
 The binary builds the features once per run and keeps them in its `Shell`,
 not in the window: closing the window leaves natizap running in the tray
