@@ -1,7 +1,7 @@
 //! Updates: natizap looks for a newer release of this fork on GitHub,
 //! downloads it in the background, checked against the release's
-//! checksums, and installs it the way this copy was installed, when the
-//! user clicks the button.
+//! checksums, which must carry natizap's release signature, and installs
+//! it the way this copy was installed, when the user clicks the button.
 //!
 //! Nothing is looked for until the user turns the check on in the
 //! settings ([`UpdateSettings`]): it tells GitHub the computer's address.
@@ -64,6 +64,13 @@ pub enum UpdateError {
     /// A download does not match its checksum.
     #[error("{0} does not match its checksum")]
     Checksum(String),
+    /// The release's checksums do not carry natizap's signature: the
+    /// release was changed by someone without the release key.
+    #[error("the release is not signed by natizap")]
+    Unsigned(#[from] minisign_verify::Error),
+    /// The checksums were signed for another release, named here.
+    #[error("the release's signature is for {0}")]
+    SignedFor(String),
     /// Writing the update failed.
     #[error("could not write the update")]
     Io(#[from] std::io::Error),

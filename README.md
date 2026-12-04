@@ -328,6 +328,19 @@ package and checks it against the release's `SHA256SUMS`. It installs
 only when you click the button in the title bar. The fork publishes no
 releases today, so there is nothing to find.
 
+The `SHA256SUMS` must carry a minisign signature made for that release
+with the upstream project's release key, which never leaves its
+maintainer's computer: a release without it is never offered, not even to
+download by hand. This fork holds no such key, so a release of the fork
+itself would be refused until it has a key of its own (replace
+`crates/natizap-update/release.pub`). To check a download by hand, with
+[minisign](https://jedisct1.github.io/minisign/):
+
+```sh
+minisign -Vm SHA256SUMS -P RWRetq4r6a9u/eKhNjbqbLg8+pvrBWpHhPXgjRNlu6hhgg/0QRDdi3Ct
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
 ### On a server, without a window
 
 `natizap headless` runs natizap with no window and no desktop: it stays
