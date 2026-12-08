@@ -67,6 +67,20 @@ impl ChatSettings {
         )
     }
 
+    /// Whether the maps of shared places are fetched from OpenStreetMap.
+    fn map_tiles(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+        let on = self.log.read(cx).map_tiles();
+        let maps = self.log.clone();
+        setting(
+            cx.tr("Draw shared places on a map"),
+            cx.tr("Fetches map tiles from OpenStreetMap, which learns your address and roughly where each place is"),
+            Switch::new("map-tiles", on).on_toggle(move |on, _, cx| {
+                maps.update(cx, |log, cx| log.set_map_tiles(on, cx));
+            }),
+            theme,
+        )
+    }
+
     fn speech_languages(&self, cx: &mut Context<Self>) -> Div {
         let chosen = self.log.read(cx).speech_language();
         div()
@@ -202,7 +216,9 @@ impl Render for ChatSettings {
             ))
             .child(setting(
                 cx.tr("Check spelling"),
-                cx.tr("Underline misspelled words, in Portuguese and English"),
+                cx.tr(
+                    "Underline misspelled words, in Portuguese and English. Turning it on may download dictionaries from GitHub",
+                ),
                 Switch::new("spell-check", spelling).on_toggle(move |on, _, cx| {
                     checking.update(cx, |log, cx| log.set_spell_check(on, cx));
                 }),
@@ -226,6 +242,8 @@ impl Render for ChatSettings {
             ))
             .child(heading(cx.tr("Search"), theme))
             .child(self.photo_text(theme, cx))
+            .child(heading(cx.tr("Maps"), theme))
+            .child(self.map_tiles(theme, cx))
             .child(heading(cx.tr("Quick replies"), theme))
             .child(self.quick_replies(cx))
             .child(heading(cx.tr("Background"), theme))

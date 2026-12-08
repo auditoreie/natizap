@@ -41,7 +41,7 @@ pub(crate) fn render_extra(
                     .map(|(index, card)| contact(id, index, card, view, theme, cx)),
             )
             .into_any_element(),
-        Extra::Place(place) => map_card(id, place, &shown.maps, theme).into_any_element(),
+        Extra::Place(place) => map_card(id, place, shown.maps.as_ref(), theme).into_any_element(),
         Extra::Poll(question) => {
             poll_view(id, question, poll, &shown.faces, view, theme, cx).into_any_element()
         }

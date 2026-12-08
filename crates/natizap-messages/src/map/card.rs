@@ -21,12 +21,13 @@ pub(super) const WIDTH: u16 = 270;
 pub(super) const HEIGHT: u16 = 140;
 
 /// `place` as a card; `id` must be unique among the bubbles on screen and
-/// `maps` is the folder maps are kept in.
-pub(crate) fn map_card(id: &str, place: &Place, maps: &Arc<Path>, theme: Theme) -> MapCard {
+/// `maps` is the folder maps are kept in, `None` to draw no map of its
+/// own: the sender's small one shows instead.
+pub(crate) fn map_card(id: &str, place: &Place, maps: Option<&Arc<Path>>, theme: Theme) -> MapCard {
     MapCard {
         id: id.into(),
         place: place.clone(),
-        maps: Arc::clone(maps),
+        maps: maps.cloned(),
         theme,
     }
 }
@@ -36,7 +37,7 @@ pub(crate) fn map_card(id: &str, place: &Place, maps: &Arc<Path>, theme: Theme) 
 pub(crate) struct MapCard {
     id: SharedString,
     place: Place,
-    maps: Arc<Path>,
+    maps: Option<Arc<Path>>,
     theme: Theme,
 }
 
@@ -48,12 +49,16 @@ impl RenderOnce for MapCard {
             maps,
             theme,
         } = self;
-        let request = MapRequest {
-            folder: maps,
-            latitude_e7: place.latitude_e7,
-            longitude_e7: place.longitude_e7,
-        };
-        let map = window.use_asset::<MapPicture>(&request, cx).flatten();
+        // No tile is asked for until the user allows it in the settings.
+        let map = maps.and_then(|folder| {
+            let request = MapRequest {
+                folder,
+                latitude_e7: place.latitude_e7,
+                longitude_e7: place.longitude_e7,
+            };
+            window.use_asset::<MapPicture>(&request, cx).flatten()
+        });
+        let credited = map.is_some();
         let picture = picture(&id, &place, map, theme);
         let url = format!(
             "https://www.openstreetmap.org/?mlat={lat:.6}&mlon={lon:.6}#map=17/{lat:.6}/{lon:.6}",
@@ -92,18 +97,20 @@ impl RenderOnce for MapCard {
                             ),
                     )
                     // OpenStreetMap's licence asks for its name on the map.
-                    .child(
-                        div()
-                            .absolute()
-                            .right_0()
-                            .bottom_0()
-                            .px_1()
-                            .rounded_tl(px(4.0))
-                            .bg(Hsla::from(rgb(theme.panel)).opacity(0.75))
-                            .text_size(px(9.5))
-                            .text_color(rgb(theme.muted))
-                            .child("© OpenStreetMap"),
-                    ),
+                    .when(credited, |map| {
+                        map.child(
+                            div()
+                                .absolute()
+                                .right_0()
+                                .bottom_0()
+                                .px_1()
+                                .rounded_tl(px(4.0))
+                                .bg(Hsla::from(rgb(theme.panel)).opacity(0.75))
+                                .text_size(px(9.5))
+                                .text_color(rgb(theme.muted))
+                                .child("© OpenStreetMap"),
+                        )
+                    }),
             )
             .child(lines)
     }

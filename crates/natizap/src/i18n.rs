@@ -56,6 +56,7 @@ const PT_BR: Catalog = &[
     ("Notifications", "Notificações"),
     ("Agents", "Agentes"),
     ("Privacy", "Privacidade"),
+    ("Updates", "Atualizações"),
     (
         "Pick a chat to read it here",
         "Escolha uma conversa para ler aqui",

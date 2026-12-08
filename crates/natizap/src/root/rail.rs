@@ -18,6 +18,7 @@ use natizap_ui::{
     Button, ButtonVariant, Icon, RAIL_AVATAR, Rail, SettingsClosed, SettingsPage, SettingsWindow,
     avatar, rail_avatar,
 };
+use natizap_update::UpdateSettings;
 
 use super::brand::mark;
 use super::{Place, Root};
@@ -123,7 +124,11 @@ impl Root {
     /// category at a time.
     pub(super) fn open_settings(&mut self, cx: &mut Context<Self>) {
         let accounts = self.shared.accounts.clone();
-        let (lock, focus) = (self.shared.lock.clone(), self.shared.focus.clone());
+        let (lock, focus, updater) = (
+            self.shared.lock.clone(),
+            self.shared.focus.clone(),
+            self.shared.updater.clone(),
+        );
         let (notifier, messages, themes, desk, mcp, backups) = (
             self.notifier.clone(),
             self.messages.clone(),
@@ -177,6 +182,11 @@ impl Root {
                 Icon::Lock,
                 "Privacy",
                 cx.new(|cx| LockSettings::new(lock, cx)),
+            ),
+            SettingsPage::new(
+                Icon::Download,
+                "Updates",
+                cx.new(|cx| UpdateSettings::new(updater, cx)),
             ),
         ];
         let settings = cx.new(|_| SettingsWindow::new(pages));

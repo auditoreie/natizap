@@ -34,7 +34,7 @@ const HEIGHT: u32 = 2 * card::HEIGHT as u32;
 const USER_AGENT: &str = concat!(
     "natizap/",
     env!("CARGO_PKG_VERSION"),
-    " (+https://github.com/Murilinho145SG/natizap)"
+    " (+https://github.com/auditoreie/natizap)"
 );
 
 /// A place's map, asked for by where it is and the folder maps are kept
