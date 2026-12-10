@@ -13,7 +13,7 @@ use natizap_protocol::Place;
 use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, PictureSize, Tr as _, pictures, skeleton};
 
-use super::{MapPicture, MapRequest};
+use super::{MapFolder, MapPicture, MapRequest};
 
 /// The card's width, as the phone draws a location.
 pub(super) const WIDTH: u16 = 270;
@@ -21,9 +21,9 @@ pub(super) const WIDTH: u16 = 270;
 pub(super) const HEIGHT: u16 = 140;
 
 /// `place` as a card; `id` must be unique among the bubbles on screen and
-/// `maps` is the folder maps are kept in, `None` to draw no map of its
-/// own: the sender's small one shows instead.
-pub(crate) fn map_card(id: &str, place: &Place, maps: Option<&Arc<Path>>, theme: Theme) -> MapCard {
+/// `maps` is where maps are kept and fetched from, `None` to draw no map
+/// of its own: the sender's small one shows instead.
+pub(crate) fn map_card(id: &str, place: &Place, maps: Option<&MapFolder>, theme: Theme) -> MapCard {
     MapCard {
         id: id.into(),
         place: place.clone(),
@@ -37,7 +37,7 @@ pub(crate) fn map_card(id: &str, place: &Place, maps: Option<&Arc<Path>>, theme:
 pub(crate) struct MapCard {
     id: SharedString,
     place: Place,
-    maps: Option<Arc<Path>>,
+    maps: Option<MapFolder>,
     theme: Theme,
 }
 
@@ -50,9 +50,10 @@ impl RenderOnce for MapCard {
             theme,
         } = self;
         // No tile is asked for until the user allows it in the settings.
-        let map = maps.and_then(|folder| {
+        let map = maps.and_then(|maps| {
             let request = MapRequest {
-                folder,
+                folder: maps.dir,
+                gate: maps.gate,
                 latitude_e7: place.latitude_e7,
                 longitude_e7: place.longitude_e7,
             };

@@ -10,7 +10,7 @@ use natizap_ui::motion::ease_out;
 use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, Tr as _, avatar};
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -21,6 +21,7 @@ use crate::extra_view::{render_buttons, render_extra};
 use crate::items::{Body, Bubble, Item, MediaView, QuotePreview};
 use crate::log::Download;
 use crate::log::{Transcript, Translation};
+use crate::map::MapFolder;
 use crate::media_view::{PICTURE_CORNER, render_media};
 use crate::message::Delivery;
 use crate::poll_view::Faces;
@@ -58,9 +59,9 @@ pub(crate) struct Attachments {
     pub(crate) reminded: Arc<HashSet<String>>,
     /// The messages translated, by id.
     pub(crate) translations: Arc<HashMap<String, Translation>>,
-    /// The folder the maps of shared places are kept in; `None` while the
-    /// user has not let natizap fetch map tiles.
-    pub(crate) maps: Option<Arc<Path>>,
+    /// Where the maps of shared places are kept and fetched from; `None`
+    /// while the user has not let natizap fetch map tiles.
+    pub(crate) maps: Option<MapFolder>,
 }
 
 impl Attachments {
