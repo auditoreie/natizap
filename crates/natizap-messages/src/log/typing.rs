@@ -10,6 +10,8 @@ use super::Pane;
 use super::prefs::{Backdrop, SpeechLanguage};
 use natizap_protocol::Activity;
 
+use crate::map::Gate;
+
 /// How the conversation shows who is typing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum TypingLook {
