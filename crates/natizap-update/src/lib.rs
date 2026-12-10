@@ -20,7 +20,7 @@ use std::time::Duration;
 use gpui::prelude::*;
 use gpui::{Context, SharedString, Task, Window, div, px, rgb};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Tr as _, fill};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Keeper, Tr as _, fill};
 use semver::Version;
 
 use crate::install::{Install, Staged};
@@ -102,6 +102,12 @@ pub struct Updater {
     cache: PathBuf,
     /// Dropped to stop looking.
     looking: Option<Task<()>>,
+    /// Orders the writes of the choice, so the last one made is the last
+    /// one kept.
+    keeper: Keeper,
+    /// Whether the last attempt to keep the choice failed: it would then
+    /// come back as it was when natizap restarts.
+    keep_failed: bool,
 }
 
 impl Updater {
@@ -125,6 +131,8 @@ impl Updater {
             settings,
             cache,
             looking,
+            keeper: Keeper::default(),
+            keep_failed: false,
         }
     }
 
@@ -134,9 +142,21 @@ impl Updater {
         self.looking.is_some()
     }
 
-    /// Starts or stops looking for updates, and keeps the choice.
+    /// Whether the choice could not be written to disk, so that it would
+    /// be lost when natizap restarts.
+    #[must_use]
+    pub fn keep_failed(&self) -> bool {
+        self.keep_failed
+    }
+
+    /// Starts or stops looking for updates, and keeps the choice. Asking
+    /// for what it already does tries again to keep a choice that could
+    /// not be kept, without changing whether it looks.
     pub fn set_checks(&mut self, on: bool, cx: &mut Context<Self>) {
         if on == self.checks() {
+            if self.keep_failed {
+                self.keep(cx);
+            }
             return;
         }
         if on {
@@ -145,19 +165,36 @@ impl Updater {
             self.looking = None;
             self.stage = Stage::Current;
         }
-        let path = self.settings.clone();
-        let text = if on {
+        self.keep(cx);
+        cx.notify();
+    }
+
+    /// Writes whether natizap looks to `updates.conf`, after any write
+    /// still under way, and records whether that worked.
+    fn keep(&mut self, cx: &mut Context<Self>) {
+        let text = if self.checks() {
             format!("{CHECK_ON}\n")
         } else {
             "check=off\n".to_owned()
         };
-        cx.background_spawn(async move {
-            if let Err(error) = std::fs::write(&path, text) {
+        // A write under way takes this text after its own and reports.
+        let Some(writer) = self.keeper.submit(text) else {
+            return;
+        };
+        let path = self.settings.clone();
+        cx.spawn(async move |this, cx| {
+            let kept = cx
+                .background_spawn(async move { writer.run(|text| std::fs::write(&path, text)) })
+                .await;
+            if let Err(error) = &kept {
                 tracing::warn!(%error, "could not keep the update setting");
             }
+            let _ = this.update(cx, |this, cx| {
+                this.keep_failed = kept.is_err();
+                cx.notify();
+            });
         })
         .detach();
-        cx.notify();
     }
 
     fn look(install: Install, cache: PathBuf, cx: &mut Context<Self>) -> Task<()> {
@@ -199,14 +236,19 @@ impl Updater {
         cx.restart();
     }
 
-    /// Restarts into the update, installing it first if it is a package,
-    /// or opens the release page when it must be downloaded by hand.
+    /// Restarts into the update, putting it in place first: swapped in for
+    /// an AppImage or an archive's executable, installed for a package; or
+    /// opens the release page when it must be downloaded by hand.
     fn apply(&mut self, cx: &mut Context<Self>) {
         match self.stage.clone() {
             Stage::Ready {
-                staged: Staged::Replaced(file),
-                ..
-            } => Self::relaunch(file, cx),
+                staged: Staged::Replace { prepared, target },
+                version,
+                page,
+            } => match Install::swap_in(&prepared, &target) {
+                Ok(()) => Self::relaunch(target, cx),
+                Err(error) => self.failed(&error, version, page, cx),
+            },
             Stage::Ready {
                 staged: Staged::Installer(file),
                 version,
