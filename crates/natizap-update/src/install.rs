@@ -330,8 +330,7 @@ mod tests {
 
         assert_eq!(prepared_bytes?, b"new natizap");
         assert_eq!(
-            installed_bytes?,
-            b"old natizap",
+            installed_bytes?, b"old natizap",
             "staging replaced the executable"
         );
         swapped?;
