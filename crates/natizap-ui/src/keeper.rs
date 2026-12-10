@@ -30,6 +30,7 @@ impl Keeper {
     /// Makes `text` the file's latest contents. Returns the [`Writer`] that
     /// must be run, off the UI thread, when none is running; otherwise the
     /// one running writes `text` after the write it is at.
+    #[must_use = "the choice is not kept until the writer is run"]
     pub fn submit(&self, text: String) -> Option<Writer> {
         let mut slot = lock(&self.slot);
         slot.latest = Some(text);
