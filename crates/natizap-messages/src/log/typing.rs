@@ -10,6 +10,8 @@ use super::Pane;
 use super::prefs::{Backdrop, SpeechLanguage};
 use natizap_protocol::Activity;
 
+use crate::map::Gate;
+
 /// How the conversation shows who is typing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum TypingLook {
@@ -149,17 +151,27 @@ impl MessageLog {
     /// not, and keeps it.
     pub(crate) fn set_map_tiles(&mut self, on: bool, cx: &mut Context<Self>) {
         self.prefs.map_tiles = on;
+        // A fetch already under way stops at its next tile, and what the
+        // user allows again later is fetched afresh.
+        if let Some(gate) = self.map_gate.take() {
+            gate.close();
+        }
+        self.map_gate = on.then(Gate::open);
         self.keep_prefs(cx);
     }
 
+    /// Writes the settings file, after any write still under way: the
+    /// last choice made is the last one kept.
     pub(super) fn keep_prefs(&mut self, cx: &mut Context<Self>) {
-        let (path, text) = (self.settings_path.clone(), self.prefs.format());
-        cx.background_spawn(async move {
-            if let Err(error) = std::fs::write(&path, text) {
-                tracing::warn!(%error, "could not keep the chat settings");
-            }
-        })
-        .detach();
+        if let Some(writer) = self.prefs_keeper.submit(self.prefs.format()) {
+            let path = self.settings_path.clone();
+            cx.background_spawn(async move {
+                if let Err(error) = writer.run(|text| std::fs::write(&path, text)) {
+                    tracing::warn!(%error, "could not keep the chat settings");
+                }
+            })
+            .detach();
+        }
         cx.notify();
     }
 }

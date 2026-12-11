@@ -67,7 +67,7 @@ impl ConversationView {
             transcripts: Arc::clone(log.transcripts()),
             reminded: Arc::clone(log.reminded()),
             translations: Arc::clone(log.translations()),
-            maps: log.map_tiles().then(|| Arc::clone(log.maps_dir())),
+            maps: log.maps(),
         }
     }
 

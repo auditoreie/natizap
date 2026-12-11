@@ -285,8 +285,13 @@ changes from upstream:
   and photo search were already downloaded only after you agree.
 
 **Getting the app.** Open the repository's *Actions* tab, choose the
-latest green run of *build*, and download the `natizap-macos-aarch64`
-artifact (GitHub asks you to be signed in). The run's summary shows the
+*build* workflow and filter its runs by `event:push` and `branch:main`
+(<https://github.com/auditoreie/natizap/actions/workflows/build.yml>).
+Pick a green run from that list, never one started by a pull request:
+a pull request's artifact may hold code that was never merged. Check that
+the run's commit is the current head of `main`, or at least a commit in
+its history, then download the `natizap-macos-aarch64` artifact (GitHub
+asks you to be signed in). The run's summary shows the
 `.dmg`'s SHA-256. Unzip the artifact and compare:
 
 ```sh
@@ -328,12 +333,37 @@ releases today, so there is nothing to find.
 `natizap headless` runs natizap with no window and no desktop: it stays
 linked to your phone, keeps your chats and messages synced locally, and
 serves AI agents over MCP. It never updates itself. The fork ships no
-installer for it: build it from source (see *Building*), run
-`natizap headless`, and scan the QR code it prints on standard output.
+installer for it: build it from source (see *Building*), put the binary
+on your `PATH` and run `natizap headless`, and scan the QR code it prints
+on standard output.
+
+```sh
+install -m 755 target/release/natizap ~/.local/bin/natizap
+```
+
+(`~/.local/bin` must be in your `PATH`; building leaves the binary only in
+`target/release/`.) Run it once in a terminal to pair. To keep it running
+and restartable, then make it a user service: save the following as
+`~/.config/systemd/user/natizap.service`, and run
+`systemctl --user daemon-reload && systemctl --user enable --now natizap`.
+
+```ini
+[Unit]
+Description=natizap headless
+
+[Service]
+ExecStart=%h/.local/bin/natizap headless
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
 
 Agents stay out until you let them in, which on a server means writing
-`agents=on` to `~/.local/share/natizap/mcp.conf` and restarting the
-service (`systemctl --user restart natizap`). An agent on another machine
+`agents=on` to `~/.local/share/natizap/mcp.conf` and restarting natizap:
+`systemctl --user restart natizap` when it runs as that service, or, when
+you started it by hand in a terminal, stop it with Ctrl+C and run
+`natizap headless` again. An agent on another machine
 reaches it through ssh: `ssh you@server natizap mcp`.
 
 ## Building

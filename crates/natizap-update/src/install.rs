@@ -62,8 +62,10 @@ pub(crate) enum Package {
 /// An update downloaded and ready to apply.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Staged {
-    /// Already in place: restarting runs it.
-    Replaced(PathBuf),
+    /// Written beside the installed executable, on its file system, so
+    /// that [`Install::swap_in`] can rename it over `target` after the
+    /// user's click. Nothing installed is touched before that.
+    Replace { prepared: PathBuf, target: PathBuf },
     /// A package or installer to run.
     Installer(PathBuf),
 }
@@ -122,10 +124,9 @@ impl Install {
         )
     }
 
-    /// Downloads `release` for this copy: an AppImage straight over the
-    /// running one, which keeps running from memory, and an archive's
-    /// executable likewise; a package or installer into `cache`. `None`
-    /// for a copy updated by hand.
+    /// Downloads `release` for this copy: an AppImage, or an archive's
+    /// executable, beside the one installed, never over it; a package or
+    /// installer into `cache`. `None` for a copy updated by hand.
     pub(crate) fn stage(
         &self,
         release: &Release,
@@ -142,22 +143,29 @@ impl Install {
             let part = image.with_extension("AppImage.part");
             release.download(asset, &part)?;
             make_executable(&part)?;
-            std::fs::rename(&part, image)?;
-            return Ok(Some(Staged::Replaced(image.clone())));
+            return Ok(Some(Staged::Replace {
+                prepared: part,
+                target: image.clone(),
+            }));
         }
         std::fs::create_dir_all(cache)?;
         let file = cache.join(&asset.name);
         release.download(asset, &file)?;
         if let Self::Archive(executable) = self {
-            let part = executable.with_extension("part");
-            let unpacked = unpack_executable(&file, &part);
-            std::fs::remove_file(&file)?;
-            unpacked?;
-            make_executable(&part)?;
-            std::fs::rename(&part, executable)?;
-            return Ok(Some(Staged::Replaced(executable.clone())));
+            return Ok(Some(Staged::Replace {
+                prepared: prepare_archive(&file, executable)?,
+                target: executable.clone(),
+            }));
         }
         Ok(Some(Staged::Installer(file)))
+    }
+
+    /// Puts `prepared` in the place of `target`, the installed executable;
+    /// the running copy keeps running from memory. Both are on one file
+    /// system, so this is a rename and never a copy.
+    pub(crate) fn swap_in(prepared: &Path, target: &Path) -> Result<(), UpdateError> {
+        std::fs::rename(prepared, target)?;
+        Ok(())
     }
 
     /// Installs `file`, a staged package, asking for the administrator's
@@ -192,6 +200,17 @@ impl Install {
             .spawn()?;
         Ok(())
     }
+}
+
+/// Unpacks the executable of `archive`, which it deletes, beside
+/// `executable` without touching it; returns where it was written.
+fn prepare_archive(archive: &Path, executable: &Path) -> Result<PathBuf, UpdateError> {
+    let part = executable.with_extension("part");
+    let unpacked = unpack_executable(archive, &part);
+    std::fs::remove_file(archive)?;
+    unpacked?;
+    make_executable(&part)?;
+    Ok(part)
 }
 
 /// Writes the executable the gzipped tar `archive` holds to `into`.
@@ -258,10 +277,8 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn unpacks_the_executable_and_nothing_else() -> Result<(), UpdateError> {
-        let root = std::env::temp_dir().join(format!("natizap-unpack-{}", std::process::id()));
-        std::fs::create_dir_all(&root)?;
+    /// A gzipped tar like a release's: the executable and a desktop entry.
+    fn release_archive(root: &Path) -> Result<PathBuf, UpdateError> {
         let archive = root.join("natizap.tar.gz");
         let gzip = flate2::write::GzEncoder::new(
             std::fs::File::create(&archive)?,
@@ -279,12 +296,45 @@ mod tests {
             builder.append_data(&mut header, name, body)?;
         }
         builder.into_inner()?.finish()?;
+        Ok(archive)
+    }
+
+    #[test]
+    fn unpacks_the_executable_and_nothing_else() -> Result<(), UpdateError> {
+        let root = std::env::temp_dir().join(format!("natizap-unpack-{}", std::process::id()));
+        std::fs::create_dir_all(&root)?;
+        let archive = release_archive(&root)?;
         let into = root.join("natizap.part");
         let unpacked = unpack_executable(&archive, &into);
         let written = std::fs::read(&into);
         std::fs::remove_dir_all(&root)?;
         unpacked?;
         assert_eq!(written?, b"new natizap");
+        Ok(())
+    }
+
+    #[test]
+    fn staging_leaves_the_installed_executable_alone_until_swapped_in() -> Result<(), UpdateError> {
+        let root = std::env::temp_dir().join(format!("natizap-prepare-{}", std::process::id()));
+        std::fs::create_dir_all(&root)?;
+        let archive = release_archive(&root)?;
+        let executable = root.join("natizap");
+        std::fs::write(&executable, b"old natizap")?;
+
+        let prepared = prepare_archive(&archive, &executable)?;
+        let (prepared_bytes, installed_bytes) =
+            (std::fs::read(&prepared), std::fs::read(&executable));
+        let swapped = Install::swap_in(&prepared, &executable);
+        let after = std::fs::read(&executable);
+        std::fs::remove_dir_all(&root)?;
+
+        assert_eq!(prepared_bytes?, b"new natizap");
+        assert_eq!(
+            installed_bytes?, b"old natizap",
+            "staging replaced the executable"
+        );
+        swapped?;
+        assert_eq!(after?, b"new natizap");
         Ok(())
     }
 }

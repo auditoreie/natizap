@@ -10,9 +10,11 @@ use natizap_protocol::{
     Anchor, ChatId, ContentKind, Forward, PersonName, Protocol, Received, Typing, Unread,
 };
 use natizap_speech::SpeechModel;
+use natizap_ui::Keeper;
 
 use crate::items::{Item, Members, Summary};
 use crate::library::Library;
+use crate::map::{Gate, MapFolder};
 use crate::media::{Fetch, PosterJob};
 use crate::message::{Message, MessageChange};
 use crate::overview::{self, ChatOverview};
@@ -203,6 +205,11 @@ pub struct MessageLog {
     prefs: ChatPrefs,
     /// The chat settings file.
     settings_path: PathBuf,
+    /// Orders the writes of that file, so the last choice is the last kept.
+    prefs_keeper: Keeper,
+    /// Open while the user lets natizap fetch map tiles; closed, and
+    /// replaced when they allow it again, the moment they do not.
+    map_gate: Option<Gate>,
     /// Who is typing or recording, in every chat.
     typing: Typing,
     /// Messages waiting to go out later.
@@ -330,6 +337,7 @@ impl MessageLog {
         let scheduler = Self::run_schedule(store_path.clone(), cx);
         let quick = Self::load_quick_replies(store_path.clone(), cx);
         let transcribed = Self::load_transcripts(store_path.clone(), cx);
+        let prefs = ChatPrefs::read(&settings_path);
         let mut log = Self {
             protocol,
             inputs: inputs_tx,
@@ -346,8 +354,10 @@ impl MessageLog {
             running: HashMap::new(),
             stopped: HashSet::new(),
             names: Arc::default(),
-            prefs: ChatPrefs::read(&settings_path),
+            map_gate: prefs.map_tiles.then(Gate::open),
+            prefs,
             settings_path,
+            prefs_keeper: Keeper::default(),
             typing: Typing::default(),
             schedule: Schedule::default(),
             reminders: Reminders::default(),
@@ -512,8 +522,13 @@ impl MessageLog {
 }
 
 impl MessageLog {
-    /// The folder the maps of shared places are kept in.
-    pub(crate) fn maps_dir(&self) -> &Arc<Path> {
-        &self.maps_dir
+    /// Where the maps of shared places are kept and fetched from while the
+    /// user lets natizap fetch them; `None` otherwise.
+    pub(crate) fn maps(&self) -> Option<MapFolder> {
+        let gate = self.map_gate.as_ref()?;
+        Some(MapFolder {
+            dir: Arc::clone(&self.maps_dir),
+            gate: gate.clone(),
+        })
     }
 }
