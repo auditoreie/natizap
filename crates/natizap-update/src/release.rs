@@ -261,6 +261,48 @@ Qo3BZpYIDZbLJaH+W/kT1YYMv6z4YMFasEm3fs9M/tP/D0rOIu5HaktFwG6wyy6mLt4NlLB0sqMDaejw
         ));
     }
 
+    /// A second key made for these tests alone, and what it signed with the
+    /// trusted comment only this fork uses.
+    const FORK_TEST_KEY: &str = "untrusted comment: minisign public key 9F14B9D0CDF45F76
+RWR2X/TN0LkUn0mz0ov5nS3eLu3tNJA6C3u4XWiU/PF5BCoDw9q2dtYe
+";
+    const FORK_TEST_SIGNATURE: &str = "untrusted comment: signature from minisign secret key
+RUR2X/TN0LkUn8fvjtsYauAAlV8pdyP4PpVQjqH1iOESWGaHAwBXRF/ldCFO/Q1iY50cUSoCSqnAdoOAk3F42cwvO80lPXLhkw8=
+trusted comment: natizap-auditore 0.2.1
+QmU2SIEHWtd24KGFU/OQBA1tvGjb1ygnbAKhzwEM1B1a4GVLBoyeIU3/RKRFQqaKfkQZy4LOxQsh8fZ43OnWDg==
+";
+
+    #[test]
+    fn believes_checksums_signed_with_the_forks_trusted_comment() {
+        assert!(
+            signed(
+                TEST_SUMS,
+                FORK_TEST_SIGNATURE,
+                &version("0.2.1"),
+                FORK_TEST_KEY
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn refuses_the_trusted_comment_upstream_signs() {
+        // A valid signature of a release by upstream's key carries
+        // `natizap <version>`: it must not install from this fork.
+        assert!(matches!(
+            signed(TEST_SUMS, TEST_SIGNATURE, &version("0.2.1"), TEST_KEY),
+            Err(UpdateError::SignedFor(_))
+        ));
+    }
+
+    #[test]
+    fn trusts_no_key_of_the_original_project() {
+        assert!(
+            !RELEASE_KEY.contains("FD6EAFE92BAEB65E"),
+            "the original project's release key is trusted"
+        );
+    }
+
     #[test]
     fn release_key_is_a_minisign_public_key() {
         assert!(PublicKey::decode(RELEASE_KEY).is_ok());
