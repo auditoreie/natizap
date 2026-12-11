@@ -322,22 +322,41 @@ produces as a workflow artifact: see *Fork da Auditore* above for how to
 download it, check its SHA-256 and open it. Never install natizap from the
 upstream project's releases or install scripts through this fork.
 
-When you turn on Settings → Updates (off by default), natizap checks this
-repository's releases in the background and, if one is out, downloads its
-package and checks it against the release's `SHA256SUMS`. It installs
-only when you click the button in the title bar. The fork publishes no
-releases today, so there is nothing to find.
+When you turn on Settings → Updates (off by default) and the fork has a
+release key (see below), natizap checks this repository's releases in the
+background and, if one is out, downloads its package and checks it against
+the release's `SHA256SUMS`. It installs only when you click the button in
+the title bar. The fork publishes no releases today, so there is nothing
+to find.
 
-The `SHA256SUMS` must carry a minisign signature made for that release
-with the upstream project's release key, which never leaves its
-maintainer's computer: a release without it is never offered, not even to
-download by hand. This fork holds no such key, so a release of the fork
-itself would be refused until it has a key of its own (replace
-`crates/natizap-update/release.pub`). To check a download by hand, with
-[minisign](https://jedisct1.github.io/minisign/):
+**This fork installs no release yet.** The `SHA256SUMS` of a release must
+carry a [minisign](https://jedisct1.github.io/minisign/) signature made
+with the fork's own release key, and the fork has none: until it does,
+natizap refuses every release and does not even ask GitHub for one
+(`RELEASE_KEY` in `crates/natizap-update/src/release.rs` is `None`). The
+original project's key is deliberately not trusted, and its signatures do
+not fit: the fork requires the trusted comment `natizap-auditore <version>`
+where the original signs `natizap <version>`, so a release the original
+signed and someone re-published here is never offered.
+
+To give the fork a key, the owner does this once, on their own computer,
+never in this repository, in CI or on GitHub (commands as the minisign
+page documents them, <https://jedisct1.github.io/minisign/>):
 
 ```sh
-minisign -Vm SHA256SUMS -P RWRetq4r6a9u/eKhNjbqbLg8+pvrBWpHhPXgjRNlu6hhgg/0QRDdi3Ct
+minisign -G -p natizap-auditore.pub -s ~/.minisign/natizap-auditore.key
+```
+
+The secret key and its password stay on that computer, backed up
+somewhere only the owner can read. Then, in a pull request, paste the two
+lines of `natizap-auditore.pub` into `RELEASE_KEY` as `Some("...")`, replace
+the test that expects none, and merge it. For each release, build it on
+GitHub Actions, download its `SHA256SUMS`, and sign it with the version in
+the trusted comment, then upload the `.minisig` beside the other files:
+
+```sh
+minisign -S -s ~/.minisign/natizap-auditore.key -m SHA256SUMS -t "natizap-auditore X.Y.Z"
+minisign -Vm SHA256SUMS -p natizap-auditore.pub
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 

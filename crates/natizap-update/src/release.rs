@@ -1,6 +1,6 @@
 //! natizap's releases on GitHub: which one is the newest, and fetching one
 //! of its files, checked against the checksums published beside it, which
-//! are believed only when natizap's release key signed them.
+//! are believed only when this fork's release key signed them.
 
 use std::fs::File;
 use std::io::{BufWriter, Read as _, Write as _};
@@ -16,19 +16,28 @@ use crate::UpdateError;
 /// The file listing each release file's SHA-256, as `sha256sum` writes it.
 const CHECKSUMS: &str = "SHA256SUMS";
 
-/// The minisign signature of [`CHECKSUMS`], made off GitHub by
-/// `scripts/sign-release.sh`: whoever can change a release can change its
-/// checksums too, but not sign them.
+/// The minisign signature of [`CHECKSUMS`], made off GitHub on the owner's
+/// computer: whoever can change a release can change its checksums too, but
+/// not sign them.
 const SIGNATURE: &str = "SHA256SUMS.minisig";
 
-/// The public half of natizap's release key; the secret half never leaves
-/// the maintainer's computer.
-const RELEASE_KEY: &str = include_str!("../release.pub");
+/// The public half of this fork's release key, as minisign writes a public
+/// key file. `None` until the fork has a key of its own: no release is
+/// believed, and none is asked for. The original project's key must never
+/// stand here, or a release it signed and someone re-published on the fork
+/// would install; the README says how the owner makes the fork's key.
+const RELEASE_KEY: Option<&str> = None;
+
+/// The start of the trusted comment the fork signs, followed by the
+/// version. It is not the original project's (`natizap <version>`), so a
+/// signature made for the original means nothing here even under the same
+/// key.
+const SIGNED_AS: &str = "natizap-auditore";
 
 /// GitHub's API refuses requests that do not name their client.
 const USER_AGENT: &str = "natizap-updater";
 
-/// A published release whose checksums natizap's release key signed: one
+/// A published release whose checksums this fork's release key signed: one
 /// that is not is never offered, not even to download by hand.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Release {
@@ -73,6 +82,9 @@ impl Release {
             "https://api.github.com/repos/",
             1,
         );
+        // Before any request: with no key no release can be believed, and
+        // GitHub need not learn the address of a copy that cannot use one.
+        let key = RELEASE_KEY.ok_or(UpdateError::NoReleaseKey)?;
         let body = ureq::get(format!("{api}/releases/latest"))
             .header("User-Agent", USER_AGENT)
             .header("Accept", "application/vnd.github+json")
@@ -82,7 +94,7 @@ impl Release {
         let listed = Listed::parse(&body)?;
         let sums = listed.text(CHECKSUMS)?;
         let signature = listed.text(SIGNATURE)?;
-        signed(&sums, &signature, &listed.version, RELEASE_KEY)?;
+        signed(&sums, &signature, &listed.version, Some(key))?;
         Ok(Self {
             version: listed.version,
             page: listed.page,
@@ -155,15 +167,23 @@ fn find_asset<'a>(assets: &'a [Asset], suffix: &str) -> Option<&'a Asset> {
 }
 
 /// Whether `signature` is `key`'s signature of `sums`, made for `version`.
-/// The version is in the signature's trusted comment: otherwise an older
-/// release's checksums, signed in their day, would install that release.
-fn signed(sums: &str, signature: &str, version: &Version, key: &str) -> Result<(), UpdateError> {
-    let key = PublicKey::decode(key)?;
+/// The version is in the signature's trusted comment, after [`SIGNED_AS`]:
+/// otherwise an older release's checksums, signed in their day, would
+/// install that release, and so would the original project's.
+///
+/// A fork with no key (`None`) believes nothing.
+fn signed(
+    sums: &str,
+    signature: &str,
+    version: &Version,
+    key: Option<&str>,
+) -> Result<(), UpdateError> {
+    let key = PublicKey::decode(key.ok_or(UpdateError::NoReleaseKey)?)?;
     let signature = Signature::decode(signature)?;
     // Only prehashed signatures, the kind minisign makes since 0.8.
     key.verify(sums.as_bytes(), &signature, false)?;
     let signed_for = signature.trusted_comment();
-    if signed_for != format!("natizap {version}") {
+    if signed_for != format!("{SIGNED_AS} {version}") {
         return Err(UpdateError::SignedFor(signed_for.to_owned()));
     }
     Ok(())
@@ -232,15 +252,10 @@ Qo3BZpYIDZbLJaH+W/kT1YYMv6z4YMFasEm3fs9M/tP/D0rOIu5HaktFwG6wyy6mLt4NlLB0sqMDaejw
     }
 
     #[test]
-    fn believes_checksums_signed_for_their_release() {
-        assert!(signed(TEST_SUMS, TEST_SIGNATURE, &version("0.2.1"), TEST_KEY).is_ok());
-    }
-
-    #[test]
     fn refuses_checksums_changed_after_signing() {
         let changed = TEST_SUMS.replace("ab12", "ab13");
         assert!(matches!(
-            signed(&changed, TEST_SIGNATURE, &version("0.2.1"), TEST_KEY),
+            signed(&changed, FORK_TEST_SIGNATURE, &version("0.2.1"), Some(FORK_TEST_KEY)),
             Err(UpdateError::Unsigned(_))
         ));
     }
@@ -248,7 +263,12 @@ Qo3BZpYIDZbLJaH+W/kT1YYMv6z4YMFasEm3fs9M/tP/D0rOIu5HaktFwG6wyy6mLt4NlLB0sqMDaejw
     #[test]
     fn refuses_a_signature_made_for_another_release() {
         assert!(matches!(
-            signed(TEST_SUMS, TEST_SIGNATURE, &version("0.3.0"), TEST_KEY),
+            signed(
+                TEST_SUMS,
+                FORK_TEST_SIGNATURE,
+                &version("0.3.0"),
+                Some(FORK_TEST_KEY)
+            ),
             Err(UpdateError::SignedFor(_))
         ));
     }
@@ -256,7 +276,12 @@ Qo3BZpYIDZbLJaH+W/kT1YYMv6z4YMFasEm3fs9M/tP/D0rOIu5HaktFwG6wyy6mLt4NlLB0sqMDaejw
     #[test]
     fn refuses_checksums_signed_by_another_key() {
         assert!(matches!(
-            signed(TEST_SUMS, TEST_SIGNATURE, &version("0.2.1"), RELEASE_KEY),
+            signed(
+                TEST_SUMS,
+                TEST_SIGNATURE,
+                &version("0.2.1"),
+                Some(FORK_TEST_KEY)
+            ),
             Err(UpdateError::Unsigned(_))
         ));
     }
@@ -279,7 +304,7 @@ QmU2SIEHWtd24KGFU/OQBA1tvGjb1ygnbAKhzwEM1B1a4GVLBoyeIU3/RKRFQqaKfkQZy4LOxQsh8fZ4
                 TEST_SUMS,
                 FORK_TEST_SIGNATURE,
                 &version("0.2.1"),
-                FORK_TEST_KEY
+                Some(FORK_TEST_KEY)
             )
             .is_ok()
         );
@@ -290,22 +315,30 @@ QmU2SIEHWtd24KGFU/OQBA1tvGjb1ygnbAKhzwEM1B1a4GVLBoyeIU3/RKRFQqaKfkQZy4LOxQsh8fZ4
         // A valid signature of a release by upstream's key carries
         // `natizap <version>`: it must not install from this fork.
         assert!(matches!(
-            signed(TEST_SUMS, TEST_SIGNATURE, &version("0.2.1"), TEST_KEY),
+            signed(TEST_SUMS, TEST_SIGNATURE, &version("0.2.1"), Some(TEST_KEY)),
             Err(UpdateError::SignedFor(_))
+        ));
+    }
+
+    #[test]
+    fn refuses_every_release_while_the_fork_has_no_key() {
+        assert!(matches!(
+            signed(TEST_SUMS, FORK_TEST_SIGNATURE, &version("0.2.1"), None),
+            Err(UpdateError::NoReleaseKey)
         ));
     }
 
     #[test]
     fn trusts_no_key_of_the_original_project() {
         assert!(
-            !RELEASE_KEY.contains("FD6EAFE92BAEB65E"),
+            RELEASE_KEY.is_none_or(|key| !key.contains("FD6EAFE92BAEB65E")),
             "the original project's release key is trusted"
         );
     }
 
     #[test]
     fn release_key_is_a_minisign_public_key() {
-        assert!(PublicKey::decode(RELEASE_KEY).is_ok());
+        assert!(RELEASE_KEY.is_none_or(|key| PublicKey::decode(key).is_ok()));
     }
 
     #[test]
