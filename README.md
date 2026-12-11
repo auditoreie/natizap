@@ -337,14 +337,15 @@ and that an unsigned file starts with no reputation again at every new
 version
 (<https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation>,
 opened 2026-12-11). The exact wording of the dialog's buttons and the
-steps to open the file from the Properties window: falta confirmar, no
+steps to open the file from the Properties window: not yet confirmed, no
 official Microsoft page for them was opened.
 
 **The session is not encrypted on Windows.** natizap keeps the link's keys
-in `session.db` as plain SQLite, in the user's data folder; the Keychain
-protection planned for phase 2 exists only on the Mac. Anyone or anything
-running as your Windows user can copy it and act as your linked device.
-Use this build only with a test number, never your main one.
+in `session.db` as plain SQLite, in the user's data folder, on every
+system: this repository has no Keychain or other protection for it, and a
+Mac Keychain is only planned. Anyone or anything running as your Windows
+user can copy it and act as your linked device. Use this build only with a
+test number, never your main one.
 
 ## Caveat
 
