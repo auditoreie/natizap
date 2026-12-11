@@ -238,6 +238,10 @@ fn make_executable(file: &Path) -> std::io::Result<()> {
 }
 
 #[cfg(not(unix))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the unix version can fail, and both are called the same way"
+)]
 fn make_executable(_: &Path) -> std::io::Result<()> {
     Ok(())
 }

@@ -1,6 +1,7 @@
-# Builds and tests natizap on a GitHub-hosted macOS ARM runner, so nothing
-# of it is compiled on a developer's computer, and packages an ad hoc signed
-# .dmg as a workflow artifact. It never publishes a release.
+# Builds and tests natizap on GitHub-hosted macOS ARM and Windows x86-64
+# runners, so nothing of it is compiled on a developer's computer, and
+# packages an ad hoc signed .dmg and an unsigned .zip as workflow artifacts.
+# It never publishes a release.
 #
 # Fork da Auditore: read-only token, no secrets, every action pinned to a
 # full commit SHA (the version is in the comment beside it).
@@ -116,5 +117,103 @@ jobs:
         with:
           name: natizap-macos-aarch64
           path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 30
+
+  # Unsigned, for testing with a test number only: the zip holds the bare
+  # executable, so no installer, uninstaller or registry entry exists, and
+  # the updater (off by default) treats it as a copy updated by hand.
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # FFmpeg's configure needs a POSIX shell and make (the runner's MSYS2),
+      # the MSVC compiler, and nasm for its x86 assembly; bindgen needs LLVM.
+      # The runner image has MSYS2 and LLVM: a missing one fails here, not
+      # inside FFmpeg's configure, and nothing is fetched from Chocolatey.
+      - name: Install build dependencies
+        shell: pwsh
+        run: |
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed make diffutils perl nasm
+          # MSYS2's coreutils `link` shadows MSVC's linker inside `sh`, and
+          # configure then finds a compiler that cannot link anything.
+          Remove-Item C:\msys64\usr\bin\link.exe
+          $needed = @("C:\msys64\usr\bin\make.exe", "C:\msys64\usr\bin\perl.exe",
+            "C:\msys64\usr\bin\nasm.exe", "C:\Program Files\LLVM\bin\libclang.dll")
+          foreach ($tool in $needed) {
+            if (-not (Test-Path $tool)) { throw "missing $tool" }
+          }
+          "LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      # After the MSVC environment, so its PATH does not hide MSYS2's sh:
+      # Git for Windows' own sh is on PATH too, and its tools shadow MSVC's
+      # linker the same way.
+      - name: Put MSYS2 first on the path
+        shell: pwsh
+        run: '"C:\msys64\usr\bin" | Out-File -FilePath $env:GITHUB_PATH -Append'
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-11-15
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # FFmpeg is built once per cache; a new key rebuilds it, as after
+          # its compiler flags change in .cargo/config.toml.
+          key: ffmpeg-portable
+
+      - name: Lint
+        run: cargo clippy --locked --release --workspace --all-targets -- -D warnings
+
+      - name: Build
+        run: cargo build --locked --release
+
+      # Every failing test is listed in one run, not one crate per run.
+      - name: Test
+        run: cargo test --locked --release --workspace --no-fail-fast
+
+      - name: Show why FFmpeg's configure failed
+        if: failure()
+        shell: bash
+        run: |
+          find target -path '*ffbuild/config.log' -exec tail -n 60 {} \;
+          where link || true
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $zip = "dist\natizap-$version-x86_64-windows.zip"
+          Compress-Archive -Path target\release\natizap.exe, LICENSE -DestinationPath $zip
+          # A package that lost the binary is a few kilobytes.
+          if ((Get-Item $zip).Length -lt 1000000) { throw "$zip is too small to hold natizap" }
+          $sum = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+          $name = Split-Path $zip -Leaf
+          @(
+            "### natizap $version for Windows x86-64 (unsigned, test number only)",
+            "",
+            "| File | SHA-256 |",
+            "| --- | --- |",
+            "| ``$name`` | ``$sum`` |",
+            "",
+            "Commit ``$env:GITHUB_SHA``. Compare with ``Get-FileHash -Algorithm SHA256`` after downloading the artifact."
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: natizap-windows-x86_64
+          path: dist/*.zip
           if-no-files-found: error
           retention-days: 30

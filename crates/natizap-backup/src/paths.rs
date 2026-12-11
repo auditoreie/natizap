@@ -85,6 +85,12 @@ fn quoted(name: &str) -> String {
 mod tests {
     use super::*;
 
+    /// `text` with the separators of the system the test runs on: the
+    /// stored paths are matched with them.
+    fn native(text: &str) -> String {
+        text.replace('/', std::path::MAIN_SEPARATOR_STR)
+    }
+
     #[test]
     fn points_paths_into_the_old_folder_at_the_new_one() -> Result<(), Box<dyn std::error::Error>> {
         let dir = std::env::temp_dir().join(format!("natizap-paths-{}", std::process::id()));
@@ -92,17 +98,20 @@ mod tests {
         std::fs::create_dir_all(&dir)?;
         let path = dir.join("messages.db");
         let connection = Connection::open(&path)?;
-        connection.execute_batch(
+        connection.execute_batch(&format!(
             "CREATE TABLE messages (id TEXT, file TEXT, text TEXT, size INTEGER);
-             INSERT INTO messages VALUES ('1', '/home/a/natizap/media/x.jpg', '/home/a/natizap/ is mine', 3);
+             INSERT INTO messages VALUES ('1', '{}', '{}', 3);
              INSERT INTO messages VALUES ('2', NULL, 'hello', NULL);
-             INSERT INTO messages VALUES ('3', '/home/ab/natizap/media/y.jpg', NULL, 1);",
-        )?;
+             INSERT INTO messages VALUES ('3', '{}', NULL, 1);",
+            native("/home/a/natizap/media/x.jpg"),
+            native("/home/a/natizap/ is mine"),
+            native("/home/ab/natizap/media/y.jpg"),
+        ))?;
         drop(connection);
         moved(
             &path,
-            Path::new("/home/a/natizap"),
-            Path::new("/home/b/data/natizap"),
+            Path::new(&native("/home/a/natizap")),
+            Path::new(&native("/home/b/data/natizap")),
         )?;
         let connection = Connection::open(&path)?;
         let rows: Vec<(Option<String>, Option<String>)> = connection
@@ -113,11 +122,11 @@ mod tests {
             rows,
             [
                 (
-                    Some("/home/b/data/natizap/media/x.jpg".into()),
-                    Some("/home/b/data/natizap/ is mine".into())
+                    Some(native("/home/b/data/natizap/media/x.jpg")),
+                    Some(native("/home/b/data/natizap/ is mine"))
                 ),
                 (None, Some("hello".into())),
-                (Some("/home/ab/natizap/media/y.jpg".into()), None),
+                (Some(native("/home/ab/natizap/media/y.jpg")), None),
             ]
         );
         let _ = std::fs::remove_dir_all(&dir);
