@@ -272,8 +272,9 @@ is built only on GitHub Actions, never on a developer's computer. What
 changes from upstream:
 
 - **Builds** (`.github/workflows/build.yml`): every pull request and push
-  to `main` builds and tests natizap on a macOS ARM runner and publishes an
-  ad hoc signed `.dmg` as a workflow artifact, never as a release. The
+  to `main` builds and tests natizap on a macOS ARM runner and on a Windows
+  x86-64 runner, and publishes an ad hoc signed `.dmg` and an unsigned `.zip`
+  as workflow artifacts, never as a release. The
   workflow has read-only permissions, no secrets, and every action pinned
   to a full commit SHA. The upstream release workflow is gone.
 - **Updates** look at `auditoreie/natizap`, not upstream, only when you
@@ -307,6 +308,44 @@ Applications, try to open it once, then go to System Settings → Privacy &
 Security and choose **Open Anyway**. Apple describes the steps at
 <https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac>.
 
+### Windows build (for a test number only)
+
+The `windows` job of the same workflow builds and tests natizap on a
+GitHub-hosted Windows x86-64 runner and publishes `natizap-<version>-x86_64-windows.zip`
+(the executable and the license, nothing else) as the `natizap-windows-x86_64`
+artifact. There is no installer: unzip it and run `natizap.exe`. Without
+the installer's uninstaller beside it, natizap treats the copy as one you
+update by hand, and it writes nothing to the registry, sets nothing to
+start with Windows and opens no firewall port. The privacy defaults above
+(updates off, map tiles off, spelling dictionaries off) are read from the
+same settings files on Windows as on macOS.
+
+**Getting it.** Same as the macOS app: pick a green run of the *build*
+workflow on `main` (<https://github.com/auditoreie/natizap/actions/workflows/build.yml>),
+never one started by a pull request, download the
+`natizap-windows-x86_64` artifact, and compare the `.zip`'s SHA-256 with
+the run's summary:
+
+```powershell
+Get-FileHash -Algorithm SHA256 natizap-*-x86_64-windows.zip
+```
+
+**SmartScreen.** The build is unsigned, so expect Windows to warn about it.
+Microsoft's page for app developers says an unsigned file shows "Windows
+protected your PC", that the user must choose "Run anyway" before it runs,
+and that an unsigned file starts with no reputation again at every new
+version
+(<https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation>,
+opened 2026-12-11). The exact wording of the dialog's buttons and the
+steps to open the file from the Properties window: falta confirmar, no
+official Microsoft page for them was opened.
+
+**The session is not encrypted on Windows.** natizap keeps the link's keys
+in `session.db` as plain SQLite, in the user's data folder; the Keychain
+protection planned for phase 2 exists only on the Mac. Anyone or anything
+running as your Windows user can copy it and act as your linked device.
+Use this build only with a test number, never your main one.
+
 ## Caveat
 
 natizap is an unofficial client built on a reverse-engineered protocol. It is
@@ -316,10 +355,10 @@ risk.
 
 ## Installing
 
-The Auditore fork publishes no releases and no packages for Linux or
-Windows. Its only build is the macOS ARM `.dmg` that GitHub Actions
-produces as a workflow artifact: see *Fork da Auditore* above for how to
-download it, check its SHA-256 and open it. Never install natizap from the
+The Auditore fork publishes no releases and no packages for Linux. Its
+builds are the macOS ARM `.dmg` and the unsigned Windows `.zip` that GitHub
+Actions produces as workflow artifacts: see *Fork da Auditore* above for how
+to download them, check their SHA-256 and open them. Never install natizap from the
 upstream project's releases or install scripts through this fork.
 
 When you turn on Settings → Updates (off by default), natizap checks this
