@@ -179,8 +179,9 @@ jobs:
       - name: Build
         run: cargo build --locked --release
 
+      # Every failing test is listed in one run, not one crate per run.
       - name: Test
-        run: cargo test --locked --release --workspace
+        run: cargo test --locked --release --workspace --no-fail-fast
 
       - name: Show why FFmpeg's configure failed
         if: failure()
