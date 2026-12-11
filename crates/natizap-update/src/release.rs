@@ -255,7 +255,12 @@ Qo3BZpYIDZbLJaH+W/kT1YYMv6z4YMFasEm3fs9M/tP/D0rOIu5HaktFwG6wyy6mLt4NlLB0sqMDaejw
     fn refuses_checksums_changed_after_signing() {
         let changed = TEST_SUMS.replace("ab12", "ab13");
         assert!(matches!(
-            signed(&changed, FORK_TEST_SIGNATURE, &version("0.2.1"), Some(FORK_TEST_KEY)),
+            signed(
+                &changed,
+                FORK_TEST_SIGNATURE,
+                &version("0.2.1"),
+                Some(FORK_TEST_KEY)
+            ),
             Err(UpdateError::Unsigned(_))
         ));
     }
